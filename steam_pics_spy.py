@@ -5,25 +5,27 @@ WATCH_APPS = [730, 570, 1422450]
 
 def run_spy(duration_sec=120):
     client = SteamClient()
-    print("[Steam PICS] Загружаем актуальный список серверов Valve...")
+    print("[Steam PICS] Загружаем список WebSocket-серверов Valve...")
     client.cm_servers.bootstrap_from_webapi()
     
-    for attempt in range(1, 4):
-        try:
-            print(f"[Steam PICS] Попытка подключения {attempt}/3...")
+    # Фильтруем только WebSocket-серверы (они не блокируют IP GitHub Actions)
+    ws_servers = [s for s in client.cm_servers.get_list() if s[2] == "websockets"]
+    print(f"[Steam PICS] Найдено WebSocket-шлюзов: {len(ws_servers)}")
+
+    for addr in ws_servers[:5]:
+        print(f"[Steam PICS] Подключаемся к {addr[0]}:{addr[1]}...")
+        if client.connect(addr):
             res = client.anonymous_login()
-            print(f"[Steam PICS] Статус входа: {res}\n")
+            print(f"[Steam PICS] Статус входа: {res}")
             if client.logged_on:
                 break
-        except Exception as e:
-            print(f"[Steam PICS] Сервер не ответил ({e}), пробуем другой...")
-            time.sleep(2)
+        time.sleep(1)
 
     if not client.logged_on:
-        print("[Steam PICS] Не удалось подключиться к CM-серверам.")
+        print("[Steam PICS] Не удалось войти через WebSocket.")
         return
 
-    print("--- ПРОВЕРКА СКРЫТЫХ ВЕТОК РАЗРАБОТЧИКОВ ---")
+    print("\n--- ПРОВЕРКА СКРЫТЫХ ВЕТОК РАЗРАБОТЧИКОВ ---")
     info = client.get_product_info(apps=WATCH_APPS)
     for app_id, app_data in info.get("apps", {}).items():
         name = app_data.get("common", {}).get("name", f"App {app_id}")
@@ -39,7 +41,7 @@ def run_spy(duration_sec=120):
         
         if changes and changes.current_change_number != last_change:
             last_change = changes.current_change_number
-            print(f"[Changelist #{last_change}] Игр обновлено: {len(changes.app_changes)} | Пакетов: {len(changes.package_changes)}")
+            print(f"[Changelist #{last_change}] Игр: {len(changes.app_changes)} | Пакетов: {len(changes.package_changes)}")
             
             pkg_ids = [p.packageid for p in changes.package_changes]
             if pkg_ids:
