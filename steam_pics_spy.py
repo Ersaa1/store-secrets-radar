@@ -3,12 +3,25 @@ from steam.client import SteamClient
 
 WATCH_APPS = [730, 570, 1422450]
 
-def run_spy(duration_sec=180):
+def run_spy(duration_sec=120):
     client = SteamClient()
-    print("[Steam PICS] Подключаемся к серверам Valve...")
+    print("[Steam PICS] Загружаем актуальный список серверов Valve...")
+    client.cm_servers.bootstrap_from_webapi()
     
-    res = client.anonymous_login()
-    print(f"[Steam PICS] Статус входа: {res}\n")
+    for attempt in range(1, 4):
+        try:
+            print(f"[Steam PICS] Попытка подключения {attempt}/3...")
+            res = client.anonymous_login()
+            print(f"[Steam PICS] Статус входа: {res}\n")
+            if client.logged_on:
+                break
+        except Exception as e:
+            print(f"[Steam PICS] Сервер не ответил ({e}), пробуем другой...")
+            time.sleep(2)
+
+    if not client.logged_on:
+        print("[Steam PICS] Не удалось подключиться к CM-серверам.")
+        return
 
     print("--- ПРОВЕРКА СКРЫТЫХ ВЕТОК РАЗРАБОТЧИКОВ ---")
     info = client.get_product_info(apps=WATCH_APPS)
@@ -26,13 +39,14 @@ def run_spy(duration_sec=180):
         
         if changes and changes.current_change_number != last_change:
             last_change = changes.current_change_number
+            print(f"[Changelist #{last_change}] Игр обновлено: {len(changes.app_changes)} | Пакетов: {len(changes.package_changes)}")
             
             pkg_ids = [p.packageid for p in changes.package_changes]
             if pkg_ids:
                 p_info = client.get_product_info(packages=pkg_ids[:25])
                 for sub_id, pkg in p_info.get("packages", {}).items():
                     if pkg.get("billingtype") == 12:
-                        print(f"[🔥 СЕКРЕТНЫЙ ПРОМО-ПАКЕТ] SubID: {sub_id} | AppIDs: {pkg.get('appids')}")
+                        print(f"  [🔥 СЕКРЕТНЫЙ ПРОМО-ПАКЕТ] SubID: {sub_id} | AppIDs: {pkg.get('appids')}")
 
             app_ids = [a.appid for a in changes.app_changes]
             if app_ids:
@@ -41,7 +55,7 @@ def run_spy(duration_sec=180):
                     common = app.get("common", {})
                     name = common.get("name", "")
                     if "ValveTestApp" in name or not name:
-                        print(f"[🕵️ СКРЫТОЕ ПРИЛОЖЕНИЕ] AppID: {app_id} | Имя: {name or 'Скрыто'}")
+                        print(f"  [🕵️ СКРЫТОЕ ПРИЛОЖЕНИЕ] AppID: {app_id} | Имя: {name or 'Скрыто'}")
 
         time.sleep(3)
 
@@ -49,5 +63,4 @@ def run_spy(duration_sec=180):
     print("\n[Steam PICS] Разведка завершена.")
 
 if __name__ == "__main__":
-    run_spy(duration_sec=180)
-
+    run_spy(duration_sec=120)
