@@ -1,20 +1,30 @@
 import time
 from steam.client import SteamClient
+from steam.enums import EResult
 
 WATCH_APPS = [730, 570, 1422450]
 
 def run_spy(duration_sec=120):
     client = SteamClient()
-    print("[Steam PICS] Загружаем список WebSocket-серверов Valve...")
+    print("[Steam PICS] Загружаем список серверов Valve...")
     client.cm_servers.bootstrap_from_webapi()
     
-    print("[Steam PICS] Подключаемся по WebSocket (порт 443)...")
-    if client.connect(ws=True):
-        res = client.anonymous_login()
-        print(f"[Steam PICS] Статус входа: {res}")
+    # Отбираем WebSocket-серверы (протокол 2 = WebSocket)
+    ws_servers = [s for s in client.cm_servers if len(s) >= 3 and s[2] == 2]
+    print(f"[Steam PICS] Найдено WebSocket-шлюзов: {len(ws_servers)}")
+
+    for addr in ws_servers[:10]:
+        print(f"[Steam PICS] Пробуем {addr[0]}:{addr[1]}...")
+        if client.connect(addr[:2]):
+            res = client.anonymous_login()
+            print(f"[Steam PICS] Статус входа: {res}")
+            if res == EResult.OK and client.logged_on:
+                break
+            client.disconnect()
+        time.sleep(1)
 
     if not client.logged_on:
-        print("[Steam PICS] Не удалось войти через WebSocket.")
+        print("[Steam PICS] Valve отклонила вход с IP дата-центра Azure (GitHub Actions).")
         return
 
     print("\n--- ПРОВЕРКА СКРЫТЫХ ВЕТОК РАЗРАБОТЧИКОВ ---")
