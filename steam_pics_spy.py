@@ -8,18 +8,10 @@ def run_spy(duration_sec=120):
     print("[Steam PICS] Загружаем список WebSocket-серверов Valve...")
     client.cm_servers.bootstrap_from_webapi()
     
-    # Фильтруем только WebSocket-серверы (они не блокируют IP GitHub Actions)
-    ws_servers = [s for s in client.cm_servers.get_list() if s[2] == "websockets"]
-    print(f"[Steam PICS] Найдено WebSocket-шлюзов: {len(ws_servers)}")
-
-    for addr in ws_servers[:5]:
-        print(f"[Steam PICS] Подключаемся к {addr[0]}:{addr[1]}...")
-        if client.connect(addr):
-            res = client.anonymous_login()
-            print(f"[Steam PICS] Статус входа: {res}")
-            if client.logged_on:
-                break
-        time.sleep(1)
+    print("[Steam PICS] Подключаемся по WebSocket (порт 443)...")
+    if client.connect(ws=True):
+        res = client.anonymous_login()
+        print(f"[Steam PICS] Статус входа: {res}")
 
     if not client.logged_on:
         print("[Steam PICS] Не удалось войти через WebSocket.")
